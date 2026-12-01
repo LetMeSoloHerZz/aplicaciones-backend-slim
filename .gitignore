@@ -1,0 +1,9 @@
+/vendor/
+.env
+.phpunit.cache/
+.phpunit.result.cache
+/coverage/
+*.log
+.idea/
+.vscode/
+.DS_Store
