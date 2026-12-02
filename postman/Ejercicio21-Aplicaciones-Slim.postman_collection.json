@@ -1,0 +1,1542 @@
+{
+  "info": {
+    "name": "Ejercicio 21 - Aplicaciones (Slim PHP hexagonal)",
+    "description": "API REST de Aplicaciones (Slim 4 / PHP) con JWT y roles.\n\nDONDE CONFIGURAR LA URL: variable de coleccion `baseUrl` (pestaña Variables de la coleccion). Por defecto apunta al backend desplegado; para uso local ponga http://localhost:8080.\n\nDONDE CONFIGURAR EL TOKEN: no hace falta pegarlo a mano. La peticion '0.4 Login como ADMIN' guarda el JWT en la variable `token` y toda la coleccion lo envia como `Authorization: Bearer {{token}}` (pestaña Authorization de la coleccion). Para probar con un token propio, pegue el JWT en el valor actual (Current value) de `token`.\n\nCREDENCIALES: defina `adminEmail` y `adminPassword` (Current value) con el administrador de prueba entregado en el PDF de Moodle. No se incluyen en esta coleccion.\n\nEJECUCION: Collection Runner, carpetas en orden 0 -> 4. Documentacion Swagger/OpenAPI: {{baseUrl}}/docs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "0. Sistema y autenticación",
+      "item": [
+        {
+          "name": "0.1 Salud de la API (público)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('status UP', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.2 Sin token: listar aplicaciones exige JWT",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('error = UNAUTHORIZED', () => pm.expect(pm.response.json().error).to.eql('UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.3 Login con credenciales inválidas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"Clave-incorrecta-1\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('error = INVALID_CREDENTIALS', () => pm.expect(pm.response.json().error).to.eql('INVALID_CREDENTIALS'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.4 Login como ADMIN (guarda el token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Guarda el JWT en la variable {{token}}; el resto de peticiones lo envían como Authorization: Bearer.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve accessToken', () => pm.expect(body.accessToken).to.be.a('string').and.not.empty);",
+                  "pm.test('tokenType es Bearer', () => pm.expect(body.tokenType).to.eql('Bearer'));",
+                  "pm.test('Rol ADMIN', () => pm.expect(body.user.role).to.eql('ADMIN'));",
+                  "pm.test('Nunca devuelve clave ni hash', () => { const t = pm.response.text().toLowerCase(); pm.expect(t).to.not.include('password'); pm.expect(t).to.not.include('$2y$'); });",
+                  "pm.collectionVariables.set('token', body.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "0.5 Quién soy (/auth/me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Es el administrador', () => pm.expect(pm.response.json().email).to.eql(pm.variables.get('adminEmail').toLowerCase()));",
+                  "pm.test('Nunca devuelve clave ni hash', () => { const t = pm.response.text().toLowerCase(); pm.expect(t).to.not.include('password'); pm.expect(t).to.not.include('$2y$'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Gestión de usuarios (ADMIN)",
+      "item": [
+        {
+          "name": "1.1 Crear usuario con clave débil",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Clave Debil\", \"email\": \"debil@example.com\", \"password\": \"corta\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 Crear usuario USER válido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Usuario Postman\", \"email\": \"{{userEmail}}\", \"password\": \"{{userPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('userEmail', 'postman.' + Date.now() + '@example.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const u = pm.response.json();",
+                  "pm.test('Rol USER y activo', () => { pm.expect(u.role).to.eql('USER'); pm.expect(u.status).to.eql('ACTIVE'); });",
+                  "pm.test('Nunca devuelve clave ni hash', () => { const t = pm.response.text().toLowerCase(); pm.expect(t).to.not.include('password'); pm.expect(t).to.not.include('$2y$'); });",
+                  "pm.collectionVariables.set('userId', u.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.3 Crear usuario con correo duplicado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Copia\", \"email\": \"{{userEmail}}\", \"password\": \"{{userPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('error = CONFLICT', () => pm.expect(pm.response.json().error).to.eql('CONFLICT'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.4 Listar usuarios",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Incluye al usuario creado', () => pm.expect(pm.response.json().map(u => u.id)).to.include(pm.collectionVariables.get('userId')));",
+                  "pm.test('Nunca devuelve clave ni hash', () => { const t = pm.response.text().toLowerCase(); pm.expect(t).to.not.include('password'); pm.expect(t).to.not.include('$2y$'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.5 Obtener usuario por id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Nunca devuelve clave ni hash', () => { const t = pm.response.text().toLowerCase(); pm.expect(t).to.not.include('password'); pm.expect(t).to.not.include('$2y$'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.6 Actualizar nombre (sin cambiar la clave)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Usuario Editado\", \"email\": \"{{userEmail}}\", \"role\": \"USER\", \"status\": \"ACTIVE\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Nombre actualizado', () => pm.expect(pm.response.json().name).to.eql('Usuario Editado'));",
+                  "pm.test('Nunca devuelve clave ni hash', () => { const t = pm.response.text().toLowerCase(); pm.expect(t).to.not.include('password'); pm.expect(t).to.not.include('$2y$'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.7 Obtener usuario inexistente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/00000000-0000-4000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "00000000-0000-4000-8000-000000000000"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.8 Obtener con id mal formado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "abc"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Permisos por rol",
+      "item": [
+        {
+          "name": "2.1 Login como el USER creado (guarda userToken)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{userEmail}}\", \"password\": \"{{userPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rol USER', () => pm.expect(pm.response.json().user.role).to.eql('USER'));",
+                  "pm.collectionVariables.set('userToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.2 PERMITIDA: USER lista aplicaciones",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones"
+              ]
+            },
+            "description": "Lectura permitida para cualquier usuario autenticado.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.3 RECHAZADA: USER crea una aplicación (sin permisos)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones"
+              ]
+            },
+            "description": "Escribir aplicaciones es solo del rol ADMIN: responde 403.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{appNombre}}\",\n  \"proveedor\": \"ACME S.A.\",\n  \"categoria\": \"DESARROLLO\",\n  \"lenguajePrincipal\": \"PHP\",\n  \"lenguajeSecundario\": \"JavaScript\",\n  \"usaBd\": true,\n  \"requiereConexionRed\": true,\n  \"numBits\": 64,\n  \"sistemaOperativo\": \"MULTIPLATAFORMA\",\n  \"requisitosHardware\": \"4 GB de RAM\",\n  \"licencia\": \"COMERCIAL\",\n  \"precio\": 19.99,\n  \"descripcion\": \"Aplicacion creada desde Postman\",\n  \"web\": \"https://acme.example.com\",\n  \"correo\": \"contacto@acme.example.com\",\n  \"tamanoInstalador\": 120.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('appNombre', 'App Postman ' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('error = FORBIDDEN', () => pm.expect(pm.response.json().error).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.4 RECHAZADA: USER lista usuarios",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('error = FORBIDDEN', () => pm.expect(pm.response.json().error).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.5 RECHAZADA: USER elimina una aplicación",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones/00000000-0000-4000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones",
+                "00000000-0000-4000-8000-000000000000"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. CRUD de Aplicación (ADMIN)",
+      "item": [
+        {
+          "name": "3.1 Crear aplicación inválida (campos)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"\",\n  \"proveedor\": \"ACME\",\n  \"categoria\": \"OTRA\",\n  \"lenguajePrincipal\": \"PHP\",\n  \"usaBd\": false,\n  \"requiereConexionRed\": false,\n  \"numBits\": 64,\n  \"sistemaOperativo\": \"LINUX\",\n  \"licencia\": \"GRATUITA\",\n  \"precio\": 0,\n  \"correo\": \"no-es-correo\",\n  \"tamanoInstalador\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error = VALIDATION_ERROR', () => pm.expect(pm.response.json().error).to.eql('VALIDATION_ERROR'));",
+                  "pm.test('Mensaje de validación', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 Crear aplicación con tipos incorrectos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Tipos mal\",\n  \"proveedor\": \"ACME\",\n  \"categoria\": \"OTRA\",\n  \"lenguajePrincipal\": \"PHP\",\n  \"usaBd\": \"si\",\n  \"requiereConexionRed\": false,\n  \"numBits\": \"64\",\n  \"sistemaOperativo\": \"LINUX\",\n  \"licencia\": \"GRATUITA\",\n  \"precio\": 0,\n  \"correo\": \"a@b.co\",\n  \"tamanoInstalador\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error = BAD_REQUEST', () => pm.expect(pm.response.json().error).to.eql('BAD_REQUEST'));",
+                  "pm.test('Detalla los campos', () => pm.expect(pm.response.json().details).to.include('numBits must be an integer'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 Crear aplicación inválida (reglas de negocio)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones"
+              ]
+            },
+            "description": "Lenguaje secundario igual al principal y licencia GRATUITA con precio distinto de cero.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Regla rota\",\n  \"proveedor\": \"ACME\",\n  \"categoria\": \"OTRA\",\n  \"lenguajePrincipal\": \"PHP\",\n  \"lenguajeSecundario\": \"php\",\n  \"usaBd\": false,\n  \"requiereConexionRed\": false,\n  \"numBits\": 64,\n  \"sistemaOperativo\": \"LINUX\",\n  \"licencia\": \"GRATUITA\",\n  \"precio\": 5,\n  \"correo\": \"a@b.co\",\n  \"tamanoInstalador\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('error = VALIDATION_ERROR', () => pm.expect(pm.response.json().error).to.eql('VALIDATION_ERROR'));",
+                  "pm.test('Menciona la regla incumplida', () => pm.expect(pm.response.json().message).to.match(/secondary language|price/i));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 Crear aplicación válida",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{appNombre}}\",\n  \"proveedor\": \"ACME S.A.\",\n  \"categoria\": \"DESARROLLO\",\n  \"lenguajePrincipal\": \"PHP\",\n  \"lenguajeSecundario\": \"JavaScript\",\n  \"usaBd\": true,\n  \"requiereConexionRed\": true,\n  \"numBits\": 64,\n  \"sistemaOperativo\": \"MULTIPLATAFORMA\",\n  \"requisitosHardware\": \"4 GB de RAM\",\n  \"licencia\": \"COMERCIAL\",\n  \"precio\": 19.99,\n  \"descripcion\": \"Aplicacion creada desde Postman\",\n  \"web\": \"https://acme.example.com\",\n  \"correo\": \"contacto@acme.example.com\",\n  \"tamanoInstalador\": 120.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('appNombre', 'App Postman ' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const a = pm.response.json();",
+                  "pm.test('Devuelve id UUID', () => pm.expect(a.id).to.match(/^[0-9a-f-]{36}$/));",
+                  "pm.test('Datos guardados', () => { pm.expect(a.licencia).to.eql('COMERCIAL'); pm.expect(a.precio).to.eql(19.99); pm.expect(a.numBits).to.eql(64); });",
+                  "pm.collectionVariables.set('appId', a.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.5 Crear nombre duplicado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{appNombre}}\",\n  \"proveedor\": \"ACME S.A.\",\n  \"categoria\": \"DESARROLLO\",\n  \"lenguajePrincipal\": \"PHP\",\n  \"lenguajeSecundario\": \"JavaScript\",\n  \"usaBd\": true,\n  \"requiereConexionRed\": true,\n  \"numBits\": 64,\n  \"sistemaOperativo\": \"MULTIPLATAFORMA\",\n  \"requisitosHardware\": \"4 GB de RAM\",\n  \"licencia\": \"COMERCIAL\",\n  \"precio\": 19.99,\n  \"descripcion\": \"Aplicacion creada desde Postman\",\n  \"web\": \"https://acme.example.com\",\n  \"correo\": \"contacto@acme.example.com\",\n  \"tamanoInstalador\": 120.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('error = CONFLICT', () => pm.expect(pm.response.json().error).to.eql('CONFLICT'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.6 Listar aplicaciones",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Incluye la aplicación creada', () => pm.expect(pm.response.json().map(a => a.id)).to.include(pm.collectionVariables.get('appId')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.7 Obtener por id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones/{{appId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones",
+                "{{appId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Mismo nombre', () => pm.expect(pm.response.json().nombre).to.eql(pm.collectionVariables.get('appNombre')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.8 Obtener id inexistente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones/00000000-0000-4000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones",
+                "00000000-0000-4000-8000-000000000000"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.9 Obtener con id mal formado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones",
+                "abc"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.10 Actualizar aplicación",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones/{{appId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones",
+                "{{appId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{appNombre}} (editada)\",\n  \"proveedor\": \"ACME Labs\",\n  \"categoria\": \"JUEGOS\",\n  \"lenguajePrincipal\": \"PHP\",\n  \"lenguajeSecundario\": \"JavaScript\",\n  \"usaBd\": false,\n  \"requiereConexionRed\": false,\n  \"numBits\": 32,\n  \"sistemaOperativo\": \"ANDROID\",\n  \"licencia\": \"FREEMIUM\",\n  \"precio\": 0,\n  \"correo\": \"soporte@acme.example.com\",\n  \"tamanoInstalador\": 45\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const a = pm.response.json();",
+                  "pm.test('Proveedor y licencia actualizados', () => { pm.expect(a.proveedor).to.eql('ACME Labs'); pm.expect(a.licencia).to.eql('FREEMIUM'); });",
+                  "pm.test('Mismo id', () => pm.expect(a.id).to.eql(pm.collectionVariables.get('appId')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.11 Actualizar con regla rota (COMERCIAL con precio 0)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones/{{appId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones",
+                "{{appId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{appNombre}} (editada)\",\n  \"proveedor\": \"ACME Labs\",\n  \"categoria\": \"JUEGOS\",\n  \"lenguajePrincipal\": \"PHP\",\n  \"lenguajeSecundario\": \"JavaScript\",\n  \"usaBd\": false,\n  \"requiereConexionRed\": false,\n  \"numBits\": 32,\n  \"sistemaOperativo\": \"ANDROID\",\n  \"licencia\": \"COMERCIAL\",\n  \"precio\": 0,\n  \"correo\": \"soporte@acme.example.com\",\n  \"tamanoInstalador\": 45\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.12 Actualizar id inexistente",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones/00000000-0000-4000-8000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones",
+                "00000000-0000-4000-8000-000000000000"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{appNombre}} (editada)\",\n  \"proveedor\": \"ACME Labs\",\n  \"categoria\": \"JUEGOS\",\n  \"lenguajePrincipal\": \"PHP\",\n  \"lenguajeSecundario\": \"JavaScript\",\n  \"usaBd\": false,\n  \"requiereConexionRed\": false,\n  \"numBits\": 32,\n  \"sistemaOperativo\": \"ANDROID\",\n  \"licencia\": \"FREEMIUM\",\n  \"precio\": 0,\n  \"correo\": \"soporte@acme.example.com\",\n  \"tamanoInstalador\": 45\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.13 Eliminar aplicación",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones/{{appId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones",
+                "{{appId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.14 Eliminar de nuevo (ya no existe)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones/{{appId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones",
+                "{{appId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.15 Obtener tras eliminar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/aplicaciones/{{appId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "aplicaciones",
+                "{{appId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Limpieza",
+      "item": [
+        {
+          "name": "4.1 Eliminar el usuario de prueba",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 El token del usuario eliminado ya no sirve",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{userToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.3 Eliminar de nuevo (ya no existe)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://aplicaciones-slim.onrender.com"
+    },
+    {
+      "key": "adminEmail",
+      "value": ""
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    },
+    {
+      "key": "userPassword",
+      "value": "Postman12345"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "userToken",
+      "value": ""
+    },
+    {
+      "key": "userEmail",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "appNombre",
+      "value": ""
+    },
+    {
+      "key": "appId",
+      "value": ""
+    }
+  ]
+}
