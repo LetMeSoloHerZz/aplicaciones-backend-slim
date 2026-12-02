@@ -1,0 +1,534 @@
+openapi: 3.0.3
+info:
+  title: Aplicaciones API (Slim)
+  version: 1.0.0
+  description: |
+    Backend del Ejercicio 21 (Aplicacion) en **Slim 4 (PHP)** con arquitectura hexagonal.
+
+    **Como autenticarse**
+    1. Llame a `POST /api/v1/auth/login` con correo y clave; devuelve `accessToken` (JWT).
+    2. Pulse **Authorize** en esta pagina y pegue solo el token (Swagger agrega `Bearer`).
+    3. En otros clientes envie la cabecera `Authorization: Bearer <accessToken>`.
+
+    **Permisos por rol**
+    - Cualquier usuario autenticado: `GET /auth/me`, `GET /aplicaciones`, `GET /aplicaciones/{id}`.
+    - Solo `ADMIN`: toda la gestion de `/users` y `POST|PUT|DELETE /aplicaciones`.
+    Un `USER` que intente una operacion de `ADMIN` recibe **403**; sin token o con token invalido, **401**.
+servers:
+  - url: /
+    description: Mismo servidor desde el que se sirve esta documentacion
+tags:
+  - name: Auth
+  - name: Users
+  - name: Aplicaciones
+  - name: Sistema
+paths:
+  /health:
+    get:
+      tags: [Sistema]
+      summary: Estado del servicio
+      responses:
+        '200':
+          description: Servicio activo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: UP
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Iniciar sesion y obtener el JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Credenciales validas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      summary: Usuario dueno del token
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Usuario autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/users:
+    get:
+      tags: [Users]
+      summary: Listar usuarios (ADMIN)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de usuarios
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Users]
+      summary: Crear usuario (ADMIN)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: Usuario creado
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Users]
+      summary: Obtener usuario por id (ADMIN)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Usuario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Users]
+      summary: Actualizar usuario (ADMIN)
+      description: Si no se envia `password`, la clave actual se conserva.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: Usuario actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Users]
+      summary: Eliminar usuario (ADMIN)
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Eliminado
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/aplicaciones:
+    get:
+      tags: [Aplicaciones]
+      summary: Listar aplicaciones (cualquier usuario autenticado)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de aplicaciones
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Aplicacion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Aplicaciones]
+      summary: Crear aplicacion (ADMIN)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AplicacionRequest'
+      responses:
+        '201':
+          description: Aplicacion creada
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Aplicacion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/aplicaciones/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Aplicaciones]
+      summary: Obtener aplicacion por id (cualquier usuario autenticado)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Aplicacion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Aplicacion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Aplicaciones]
+      summary: Reemplazar aplicacion (ADMIN)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AplicacionRequest'
+      responses:
+        '200':
+          description: Aplicacion actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Aplicacion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Aplicaciones]
+      summary: Eliminar aplicacion (ADMIN)
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Eliminada
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    BadRequest:
+      description: Datos invalidos o regla de negocio incumplida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Falta el token, es invalido/vencido o las credenciales son incorrectas
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: El rol del usuario no permite esta operacion
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Ya existe un recurso con ese correo o nombre
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 403
+        error:
+          type: string
+          example: FORBIDDEN
+        message:
+          type: string
+        path:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        details:
+          type: array
+          items:
+            type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+    LoginResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresIn:
+          type: integer
+          description: Vigencia del token en segundos
+          example: 900
+        user:
+          $ref: '#/components/schemas/User'
+    User:
+      type: object
+      description: Nunca incluye la clave ni su hash.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [ADMIN, USER]
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CreateUserRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          description: Debe tener mayuscula, minuscula y digito.
+        role:
+          type: string
+          enum: [ADMIN, USER]
+          default: USER
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+          default: ACTIVE
+    UpdateUserRequest:
+      type: object
+      required: [name, email, role, status]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          description: Opcional. Si se omite se conserva la clave actual.
+        role:
+          type: string
+          enum: [ADMIN, USER]
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+    AplicacionRequest:
+      type: object
+      description: |
+        Reglas del caso: numBits solo 32 o 64; lenguajeSecundario distinto de lenguajePrincipal;
+        licencia GRATUITA u OPEN_SOURCE exige precio 0; COMERCIAL exige precio mayor que 0;
+        el nombre no se puede repetir.
+      required:
+        - nombre
+        - proveedor
+        - categoria
+        - lenguajePrincipal
+        - usaBd
+        - requiereConexionRed
+        - numBits
+        - sistemaOperativo
+        - licencia
+        - precio
+        - correo
+        - tamanoInstalador
+      properties:
+        nombre:
+          type: string
+          example: Visual Studio Code
+        proveedor:
+          type: string
+          example: Microsoft
+        categoria:
+          type: string
+          enum: [EDUCACION, PRODUCTIVIDAD, JUEGOS, UTILIDADES, DESARROLLO, COMUNICACION, MULTIMEDIA, OTRA]
+        lenguajePrincipal:
+          type: string
+          example: TypeScript
+        lenguajeSecundario:
+          type: string
+          nullable: true
+          example: JavaScript
+        usaBd:
+          type: boolean
+        requiereConexionRed:
+          type: boolean
+        numBits:
+          type: integer
+          enum: [32, 64]
+        sistemaOperativo:
+          type: string
+          enum: [WINDOWS, LINUX, MACOS, ANDROID, IOS, MULTIPLATAFORMA]
+        requisitosHardware:
+          type: string
+          nullable: true
+        licencia:
+          type: string
+          enum: [GRATUITA, OPEN_SOURCE, COMERCIAL, SHAREWARE, FREEMIUM]
+        precio:
+          type: number
+          format: double
+          example: 0
+        descripcion:
+          type: string
+          nullable: true
+        web:
+          type: string
+          nullable: true
+          example: https://code.visualstudio.com
+        correo:
+          type: string
+          format: email
+        tamanoInstalador:
+          type: number
+          format: double
+          description: Megabytes
+          example: 95.5
+    Aplicacion:
+      allOf:
+        - type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+        - $ref: '#/components/schemas/AplicacionRequest'
