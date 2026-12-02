@@ -1,0 +1,12 @@
+.git
+.github
+.gitignore
+.env
+.env.*
+!.env.example
+.vscode
+.phpunit.cache
+vendor
+tests
+postman
+README.md

@@ -1,0 +1,9 @@
+# Todo lo que no sea un archivo real pasa por el front controller de Slim.
+RewriteEngine On
+
+# Apache no entrega la cabecera Authorization a PHP por defecto: se reenvia para el JWT.
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L]
